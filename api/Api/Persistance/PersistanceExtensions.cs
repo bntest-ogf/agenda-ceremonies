@@ -1,5 +1,6 @@
 using Api.Ical;
 using Microsoft.EntityFrameworkCore;
+using Infrastructure;
 
 namespace Api.Persistance;
 
@@ -8,8 +9,12 @@ public static class PersistanceExtensions
     public static IServiceCollection AddPersistance(this IServiceCollection services, IConfiguration configuration)
     {
         var connexion = configuration.GetConnectionString("Agenda") ?? "Data Source=agenda.db";
-        services.AddDbContext<AgendaDbContext>(o => o.UseSqlite(connexion));
-        services.AddScoped<ISourceCeremonies, SourceCeremoniesEf>();
+        services.AddDbContext<AgendaDbContext>(o =>
+            o.UseSqlite(connexion, sqlite => sqlite.MigrationsAssembly(typeof(AgendaDbContext).Assembly.FullName)));
+        services.AddScoped<Infrastructure.AgendaDbContext>(sp => sp.GetRequiredService<AgendaDbContext>());
+        services.AddScoped<IDepotCeremonies, DepotCeremoniesEf>();
+        services.AddScoped<ISourceCeremonies>(sp =>
+            new SourceCeremoniesEf(sp.GetRequiredService<Infrastructure.AgendaDbContext>()));
         return services;
     }
 
@@ -21,6 +26,6 @@ public static class PersistanceExtensions
         }
 
         await using var scope = app.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<AgendaDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<Infrastructure.AgendaDbContext>().Database.MigrateAsync();
     }
 }
