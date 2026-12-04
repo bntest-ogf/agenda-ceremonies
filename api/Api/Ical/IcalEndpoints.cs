@@ -2,9 +2,6 @@ namespace Api.Ical;
 
 public static class IcalEndpoints
 {
-    public static IServiceCollection AddIcal(this IServiceCollection services) =>
-        services.AddSingleton<ISourceCeremonies, SourceCeremoniesEnMemoire>();
-
     public static IEndpointRouteBuilder MapIcal(this IEndpointRouteBuilder routes)
     {
         routes.MapGet("/api/salles/{id:guid}/agenda.ics", (
