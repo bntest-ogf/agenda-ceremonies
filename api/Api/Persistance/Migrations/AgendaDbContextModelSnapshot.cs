@@ -17,7 +17,7 @@ namespace Api.Persistance.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
-            modelBuilder.Entity("Api.Persistance.Agence", b =>
+            modelBuilder.Entity("Infrastructure.Agence", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -46,10 +46,34 @@ namespace Api.Persistance.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Api.Persistance.Ceremonie", b =>
+            modelBuilder.Entity("Infrastructure.AgendaMutex", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("AgendaMutexes");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Revision = 0L
+                        });
+                });
+
+            modelBuilder.Entity("Infrastructure.CeremonieStockee", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AgenceId")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("DebutUtc")
@@ -57,6 +81,9 @@ namespace Api.Persistance.Migrations
 
                     b.Property<int>("DureeMinutes")
                         .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("EquipeId")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("ReferenceDossier")
                         .IsRequired()
@@ -78,6 +105,12 @@ namespace Api.Persistance.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AgenceId");
+
+                    b.HasIndex("Type");
+
+                    b.HasIndex("EquipeId", "DebutUtc");
+
                     b.HasIndex("SalleId", "DebutUtc");
 
                     b.ToTable("Ceremonies");
@@ -86,8 +119,10 @@ namespace Api.Persistance.Migrations
                         new
                         {
                             Id = new Guid("aaaaaaaa-0000-0000-0000-000000000001"),
+                            AgenceId = new Guid("00000000-0000-0000-0000-0000000000a1"),
                             DebutUtc = new DateTime(2026, 12, 1, 9, 0, 0, 0, DateTimeKind.Utc),
                             DureeMinutes = 60,
+                            EquipeId = new Guid("22222222-2222-2222-2222-222222222222"),
                             ReferenceDossier = "DOS-2026-0412",
                             SalleId = new Guid("11111111-1111-1111-1111-111111111111"),
                             Statut = "Confirmee",
@@ -96,8 +131,10 @@ namespace Api.Persistance.Migrations
                         new
                         {
                             Id = new Guid("aaaaaaaa-0000-0000-0000-000000000002"),
+                            AgenceId = new Guid("00000000-0000-0000-0000-0000000000a1"),
                             DebutUtc = new DateTime(2026, 12, 2, 14, 0, 0, 0, DateTimeKind.Utc),
                             DureeMinutes = 90,
+                            EquipeId = new Guid("22222222-2222-2222-2222-222222222222"),
                             ReferenceDossier = "DOS-2026-0413",
                             SalleId = new Guid("11111111-1111-1111-1111-111111111111"),
                             Statut = "AConfirmer",
@@ -106,8 +143,10 @@ namespace Api.Persistance.Migrations
                         new
                         {
                             Id = new Guid("aaaaaaaa-0000-0000-0000-000000000003"),
+                            AgenceId = new Guid("00000000-0000-0000-0000-0000000000a1"),
                             DebutUtc = new DateTime(2026, 12, 3, 10, 0, 0, 0, DateTimeKind.Utc),
                             DureeMinutes = 45,
+                            EquipeId = new Guid("22222222-2222-2222-2222-222222222222"),
                             ReferenceDossier = "DOS-2026-0414",
                             SalleId = new Guid("11111111-1111-1111-1111-111111111111"),
                             Statut = "Annulee",
@@ -115,7 +154,36 @@ namespace Api.Persistance.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Api.Persistance.Salle", b =>
+            modelBuilder.Entity("Infrastructure.Equipe", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AgenceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AgenceId");
+
+                    b.ToTable("Equipes");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("22222222-2222-2222-2222-222222222222"),
+                            AgenceId = new Guid("00000000-0000-0000-0000-0000000000a1"),
+                            Code = "EQ-PARIS-A"
+                        });
+                });
+
+            modelBuilder.Entity("Infrastructure.Salle", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -144,20 +212,72 @@ namespace Api.Persistance.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Api.Persistance.Ceremonie", b =>
+            modelBuilder.Entity("Infrastructure.TypeCeremonie", b =>
                 {
-                    b.HasOne("Api.Persistance.Salle", "Salle")
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("TypesCeremonie");
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "Mariage"
+                        },
+                        new
+                        {
+                            Code = "Obsèques"
+                        },
+                        new
+                        {
+                            Code = "Baptême"
+                        });
+                });
+
+            modelBuilder.Entity("Infrastructure.CeremonieStockee", b =>
+                {
+                    b.HasOne("Infrastructure.Agence", null)
+                        .WithMany()
+                        .HasForeignKey("AgenceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Infrastructure.Equipe", null)
+                        .WithMany()
+                        .HasForeignKey("EquipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Infrastructure.Salle", null)
                         .WithMany()
                         .HasForeignKey("SalleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Salle");
+                    b.HasOne("Infrastructure.TypeCeremonie", null)
+                        .WithMany()
+                        .HasForeignKey("Type")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
-            modelBuilder.Entity("Api.Persistance.Salle", b =>
+            modelBuilder.Entity("Infrastructure.Equipe", b =>
                 {
-                    b.HasOne("Api.Persistance.Agence", "Agence")
+                    b.HasOne("Infrastructure.Agence", "Agence")
+                        .WithMany()
+                        .HasForeignKey("AgenceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Agence");
+                });
+
+            modelBuilder.Entity("Infrastructure.Salle", b =>
+                {
+                    b.HasOne("Infrastructure.Agence", "Agence")
                         .WithMany()
                         .HasForeignKey("AgenceId")
                         .OnDelete(DeleteBehavior.Cascade)

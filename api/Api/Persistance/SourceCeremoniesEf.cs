@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Api.Persistance;
 
-public sealed class SourceCeremoniesEf(AgendaDbContext db) : ISourceCeremonies
+public sealed class SourceCeremoniesEf(Infrastructure.AgendaDbContext db) : ISourceCeremonies
 {
     // Durée maximale d'une cérémonie (R4) : sert à borner la requête SQL, le filtre exact se fait ensuite.
     private const int DureeMaxMinutes = 240;
@@ -25,7 +25,8 @@ public sealed class SourceCeremoniesEf(AgendaDbContext db) : ISourceCeremonies
             .OrderBy(c => c.DebutUtc)
             .AsEnumerable()
             .Where(c => c.DebutUtc.AddMinutes(c.DureeMinutes) > debutUtc)
-            .Select(c => new CeremonieExportable(c.Id, c.ReferenceDossier, c.Type, c.DebutUtc, c.DureeMinutes, c.Statut))
+            .Select(c => new CeremonieExportable(
+                c.Id, c.ReferenceDossier, c.Type, c.DebutUtc, c.DureeMinutes, (Api.Ical.StatutCeremonie)(int)c.Statut))
             .ToArray();
     }
 }
