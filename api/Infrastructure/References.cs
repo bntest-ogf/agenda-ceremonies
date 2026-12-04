@@ -48,14 +48,3 @@ public sealed class AgendaMutex
     public int Id { get; set; }
     public long Revision { get; set; }
 }
-
-public sealed record CeremonieEnregistree(
-    Guid Id,
-    string ReferenceDossier,
-    string Type,
-    Guid AgenceId,
-    Guid SalleId,
-    Guid EquipeId,
-    DateTime DebutUtc,
-    int DureeMinutes,
-    StatutCeremonie Statut);

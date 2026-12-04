@@ -1,6 +1,7 @@
+using System.Text.RegularExpressions;
+using Application.Ceremonies;
 using Domain;
 using Microsoft.EntityFrameworkCore;
-using System.Text.RegularExpressions;
 
 namespace Infrastructure;
 
@@ -17,8 +18,15 @@ public sealed class DepotCeremoniesEf(AgendaDbContext db) : IDepotCeremonies
     public async Task<Result> EnregistrerSiDisponibleAsync(
         Ceremonie ceremonie, CancellationToken cancellationToken = default)
     {
+        var resultat = await EnregistrerSiDisponibleAvecIdAsync(ceremonie, cancellationToken);
+        return resultat.EstSucces ? Result.Succes() : Result.Echec(resultat.Erreur!);
+    }
+
+    public async Task<Result<Guid>> EnregistrerSiDisponibleAvecIdAsync(
+        Ceremonie ceremonie, CancellationToken cancellationToken = default)
+    {
         if (!Regex.IsMatch(ceremonie.ReferenceDossier, @"\ADOS-\d{4}-\d{4}\z", RegexOptions.CultureInvariant))
-            return Result.Echec(ErreurMetier.Validation("La référence de dossier est invalide."));
+            return Result<Guid>.Echec(ErreurMetier.Validation("La référence de dossier est invalide."));
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
@@ -36,13 +44,13 @@ public sealed class DepotCeremoniesEf(AgendaDbContext db) : IDepotCeremonies
         if (!agenceValide)
         {
             await transaction.RollbackAsync(cancellationToken);
-            return Result.Echec(ErreurMetier.Validation("La salle et l'équipe doivent appartenir à l'agence."));
+            return Result<Guid>.Echec(ErreurMetier.Validation("La salle et l'équipe doivent appartenir à l'agence."));
         }
 
         if (!await db.TypesCeremonie.AnyAsync(t => t.Code == ceremonie.Type, cancellationToken))
         {
             await transaction.RollbackAsync(cancellationToken);
-            return Result.Echec(ErreurMetier.Validation("Le type de cérémonie est inconnu."));
+            return Result<Guid>.Echec(ErreurMetier.Validation("Le type de cérémonie est inconnu."));
         }
 
         var collisionsSalle = await ListerAsync(
@@ -53,7 +61,7 @@ public sealed class DepotCeremoniesEf(AgendaDbContext db) : IDepotCeremonies
         if (Chevauche(collisionsSalle, ceremonie))
         {
             await transaction.RollbackAsync(cancellationToken);
-            return Result.Echec(new ErreurMetier("conflit_salle", "La salle est déjà occupée sur ce créneau."));
+            return Result<Guid>.Echec(new ErreurMetier("conflit_salle", "La salle est déjà occupée sur ce créneau."));
         }
 
         var collisionsEquipe = await ListerAsync(
@@ -64,12 +72,13 @@ public sealed class DepotCeremoniesEf(AgendaDbContext db) : IDepotCeremonies
         if (Chevauche(collisionsEquipe, ceremonie))
         {
             await transaction.RollbackAsync(cancellationToken);
-            return Result.Echec(new ErreurMetier("conflit_equipe", "L'équipe est déjà occupée sur ce créneau."));
+            return Result<Guid>.Echec(new ErreurMetier("conflit_equipe", "L'équipe est déjà occupée sur ce créneau."));
         }
 
+        var identifiant = Guid.NewGuid();
         db.Ceremonies.Add(new CeremonieStockee
         {
-            Id = Guid.NewGuid(),
+            Id = identifiant,
             ReferenceDossier = ceremonie.ReferenceDossier,
             Type = ceremonie.Type,
             AgenceId = ceremonie.AgenceId,
@@ -81,8 +90,33 @@ public sealed class DepotCeremoniesEf(AgendaDbContext db) : IDepotCeremonies
         });
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return Result.Succes();
+        return Result<Guid>.Succes(identifiant);
     }
+
+    public Task<string?> TrouverFuseauAgenceAsync(Guid agenceId, CancellationToken cancellationToken = default) =>
+        db.Agences.AsNoTracking()
+            .Where(a => a.Id == agenceId)
+            .Select(a => a.FuseauIana)
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public async Task<CeremonieEnregistree?> TrouverCeremonieAsync(
+        Guid ceremonieId, CancellationToken cancellationToken = default)
+    {
+        var ceremonie = await db.Ceremonies.AsNoTracking()
+            .SingleOrDefaultAsync(c => c.Id == ceremonieId, cancellationToken);
+        return ceremonie is null ? null : Convertir(ceremonie);
+    }
+
+    public async Task<bool> MettreAJourStatutAsync(
+        Guid ceremonieId, StatutCeremonie statut, CancellationToken cancellationToken = default) =>
+        await db.Ceremonies.Where(c => c.Id == ceremonieId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.Statut, (Domain.StatutCeremonie)(int)statut),
+                cancellationToken) == 1;
+
+    public Task<int> SupprimerExpireesAsync(DateTime maintenantUtc, CancellationToken cancellationToken = default) =>
+        db.Ceremonies
+            .Where(c => c.DebutUtc.AddMinutes(c.DureeMinutes + Ceremonie.DureeConservationApresFinMinutes) <= maintenantUtc)
+            .ExecuteDeleteAsync(cancellationToken);
 
     private async Task<IReadOnlyList<CeremonieEnregistree>> ListerAsync(
         System.Linq.Expressions.Expression<Func<CeremonieStockee, bool>> filtre,

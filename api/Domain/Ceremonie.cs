@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Domain;
 
 public enum StatutCeremonie
@@ -12,6 +14,7 @@ public sealed class Ceremonie
     public const int DureeMinMinutes = 15;
     public const int DureeMaxMinutes = 240;
     public const int PasDureeMinutes = 5;
+    public const int DureeConservationApresFinMinutes = 50;
 
     private Ceremonie(
         string referenceDossier, string type, Guid agenceId, Guid salleId, Guid equipeId,
@@ -63,6 +66,28 @@ public sealed class Ceremonie
             new Ceremonie(referenceDossier, type, agenceId, salleId, equipeId, debutUtc, dureeMinutes));
     }
 
+    public static Result<Ceremonie> Reconstituer(
+        string referenceDossier, string type, Guid agenceId, Guid salleId, Guid equipeId,
+        DateTime debutUtc, int dureeMinutes, StatutCeremonie statut)
+    {
+        if (!ReferenceValide(referenceDossier))
+            return Result<Ceremonie>.Echec(ErreurMetier.Validation("La référence de dossier est invalide."));
+
+        if (!Enum.IsDefined(statut))
+            throw new ArgumentOutOfRangeException(nameof(statut));
+
+        var ceremonie = new Ceremonie(referenceDossier, type, agenceId, salleId, equipeId, debutUtc, dureeMinutes)
+        {
+            Statut = statut,
+        };
+        return Result<Ceremonie>.Succes(ceremonie);
+    }
+
+    public static Result ValiderReferenceDossier(string referenceDossier) =>
+        ReferenceValide(referenceDossier)
+            ? Result.Succes()
+            : Result.Echec(ErreurMetier.Validation("La référence de dossier est invalide."));
+
     // R7 : intervalles [début, fin[ ; R11 : une cérémonie annulée est ignorée.
     public bool ChevaucheAvec(Ceremonie autre) =>
         Statut != StatutCeremonie.Annulee
@@ -89,4 +114,8 @@ public sealed class Ceremonie
 
     private static Result<Ceremonie> Echec(string message) =>
         Result<Ceremonie>.Echec(ErreurMetier.Validation(message));
+
+    private static bool ReferenceValide(string referenceDossier) =>
+        !string.IsNullOrEmpty(referenceDossier)
+        && Regex.IsMatch(referenceDossier, @"\ADOS-\d{4}-\d{4}\z", RegexOptions.CultureInvariant);
 }

@@ -1,4 +1,5 @@
 using Api.Ical;
+using Application.Ceremonies;
 using Microsoft.EntityFrameworkCore;
 using Infrastructure;
 
