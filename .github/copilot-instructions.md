@@ -27,3 +27,12 @@ Monorepo : API .NET 10 (`api/`) + front Vue 3 (`web/`).
 ## Structure
 - `api/` : `Domain`, `Application`, `Infrastructure`, `Api`, `tests/`. `Domain` ne dépend de rien.
 - `web/src/features/<métier>/` : `components/`, `composables/`, `api/`.
+- Transitoire : tant que ces projets n'existent pas, le code est dans `api/Api/` (persistance dans `Persistance/`) et migre avec le lot L1.
+
+## Workflow
+- Jamais de push sur `main` : une branche et une PR par lot, « Closes #n » ou « Part of #n » si le lot est partiel.
+- Ne jamais modifier ni supprimer un test existant ; si c'est nécessaire, s'arrêter et expliquer.
+
+## Données
+- Données fictives uniquement ; un dossier est désigné par sa référence `DOS-AAAA-NNNN`, jamais par un nom.
+- Instants en UTC ; règles dans `docs/regles-metier.md`. Faire relire par l'agent `relecteur-rgpd` avant toute PR.
