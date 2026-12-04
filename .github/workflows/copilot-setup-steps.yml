@@ -22,6 +22,7 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - run: dotnet tool restore
       - run: dotnet restore api/Agenda.slnx
       - run: npm ci
         working-directory: web

@@ -8,3 +8,4 @@ dist/
 .vs/
 .idea/
 .env*
+agenda.db*
