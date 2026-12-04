@@ -20,6 +20,7 @@ Contraintes transverses : données fictives uniquement ; aucune donnée nominati
 - **R12** Les instants sont stockés et échangés en UTC. La semaine d'agenda (lundi→dimanche) est calculée dans le fuseau de l'agence.
 - **R13** Les erreurs métier sont retournées en `ProblemDetails` (RFC 9457) avec un code stable (`conflit_salle`, `conflit_equipe`, `transition_interdite`, `validation`).
 - **R14** Les contrôles de chevauchement sont atomiques vis-à-vis de requêtes concurrentes (pas de double réservation).
+- **R15** En production, une cérémonie est supprimée 50 minutes après sa fin prévue (`début + durée`), quel que soit son statut. Le purgeur s'exécute chaque minute ; en développement et en test, seules des données fictives sont utilisées. Toute sauvegarde externe doit respecter le même délai ; ce dépôt ne configure ni sauvegarde applicative ni mode WAL.
 
 ## 3. Critères d'acceptation
 1. Planifier une cérémonie valide retourne 201 avec statut `a_confirmer`.
@@ -38,6 +39,7 @@ Contraintes transverses : données fictives uniquement ; aucune donnée nominati
 14. Deux créations concurrentes sur le même créneau : une seule réussit (R14).
 15. Aucune réponse, log ni fichier d'export ne contient de donnée nominative.
 16. La CI (build, tests API et front) est verte sur chaque PR.
+17. En production, les cérémonies échues depuis au moins 50 minutes sont supprimées lors du passage suivant du purgeur, y compris les annulées (R15).
 
 ## 4. Cas limites
 - Semaine contenant un changement d'heure (été/hiver) : bornes calculées en heure locale, pas +7×24 h.
@@ -49,19 +51,21 @@ Contraintes transverses : données fictives uniquement ; aucune donnée nominati
 - Semaine sans cérémonie → calendrier valide sans `VEVENT`.
 - Identifiants inconnus → 404.
 
-## 5. Contrat d'API (préfixe `/api`, JSON, UTC ISO 8601)
+## 5. Contrat d'API (JSON, UTC ISO 8601 ; `/api/v1` pour les nouveaux endpoints REST)
 | Méthode | Route | Rôle | Réponses |
 |---|---|---|---|
-| GET | `/agences` | Liste agences, salles, équipes, types | 200 |
-| POST | `/ceremonies` | Planifier `{referenceDossier, type, agenceId, salleId, equipeId, debut, dureeMinutes}` | 201, 400, 404, 409 |
-| GET | `/agences/{id}/agenda?semaine=AAAA-Www` | Agenda hebdomadaire | 200, 400, 404 |
-| PATCH | `/ceremonies/{id}/statut` `{statut}` | Changer le statut | 200, 404, 409 |
-| GET | `/salles/{id}/agenda.ics?semaine=AAAA-Www` | Export iCalendar de la semaine (`text/calendar`) | 200, 400, 404 |
+| GET | `/api/v1/agences` | Liste agences, salles, équipes, types | 200 |
+| POST | `/api/v1/ceremonies` | Planifier `{referenceDossier, type, agenceId, salleId, equipeId, debutUtc, dureeMinutes}` | 201, 400, 404, 409 |
+| GET | `/api/v1/agences/{id}/agenda?semaine=AAAA-Www` | Agenda hebdomadaire | 200, 400, 404 |
+| PATCH | `/api/v1/ceremonies/{id}/statut` `{statut}` | Changer le statut | 200, 400, 404, 409 |
+| GET | `/api/salles/{id}/agenda.ics?semaine=AAAA-Www` | Export iCalendar de la semaine (`text/calendar`), route existante conservée | 200, 400, 404 |
 
 Cérémonie : `{id, referenceDossier, type, agenceId, salleId, equipeId, debut, dureeMinutes, fin, statut}`. Erreurs : `ProblemDetails` avec `code`.
 
 ## 6. Hors périmètre
 Authentification/autorisation, gestion des référentiels (CRUD), modification ou déplacement d'une cérémonie, réactivation d'une annulée, notifications, import iCalendar, données nominatives, multi-tenant, déploiement.
+
+L'API agenda et l'export iCalendar ne sont pas authentifiés ; ne pas les exposer publiquement en production avant l'ajout d'une authentification et d'une autorisation adaptées.
 
 ## 7. Découpage en lots
 
