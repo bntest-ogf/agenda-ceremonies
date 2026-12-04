@@ -46,17 +46,17 @@ Contraintes transverses : données fictives uniquement ; aucune donnée nominati
 - Annulation d'une cérémonie déjà annulée → `transition_interdite`.
 - Changement de statut d'une cérémonie passée : autorisé (annulation/confirmation tardive).
 - Agence sans cérémonie → liste vide (200).
-- Plage `.ics` vide → calendrier valide sans `VEVENT`.
+- Semaine sans cérémonie → calendrier valide sans `VEVENT`.
 - Identifiants inconnus → 404.
 
-## 5. Contrat d'API (`/api/v1`, JSON, UTC ISO 8601)
+## 5. Contrat d'API (préfixe `/api`, JSON, UTC ISO 8601)
 | Méthode | Route | Rôle | Réponses |
 |---|---|---|---|
 | GET | `/agences` | Liste agences, salles, équipes, types | 200 |
 | POST | `/ceremonies` | Planifier `{referenceDossier, type, agenceId, salleId, equipeId, debut, dureeMinutes}` | 201, 400, 404, 409 |
 | GET | `/agences/{id}/agenda?semaine=AAAA-Www` | Agenda hebdomadaire | 200, 400, 404 |
 | PATCH | `/ceremonies/{id}/statut` `{statut}` | Changer le statut | 200, 404, 409 |
-| GET | `/salles/{id}/agenda.ics?du=&au=` | Export iCalendar (`text/calendar`) | 200, 400, 404 |
+| GET | `/salles/{id}/agenda.ics?semaine=AAAA-Www` | Export iCalendar de la semaine (`text/calendar`) | 200, 400, 404 |
 
 Cérémonie : `{id, referenceDossier, type, agenceId, salleId, equipeId, debut, dureeMinutes, fin, statut}`. Erreurs : `ProblemDetails` avec `code`.
 
