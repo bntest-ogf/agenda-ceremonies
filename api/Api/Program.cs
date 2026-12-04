@@ -1,3 +1,4 @@
+using Api.Agenda;
 using Api.Ical;
 using Api.Persistance;
 
@@ -12,6 +13,7 @@ await app.AppliquerMigrationsSiDemande();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapIcal();
+app.MapAgenda();
 
 app.Run();
 
