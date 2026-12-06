@@ -1,6 +1,6 @@
 # Règles métier — Agenda des cérémonies
 
-Numérotation stable (R1…R14) : les tests et la spec (`docs/spec.md`) s'y réfèrent.
+Numérotation stable (R1…R15) : les tests et la spec (`docs/spec.md`) s'y réfèrent.
 
 ## Données
 - **R1 — Cérémonie.** Elle porte : référence de dossier, type, agence, salle, équipe, début (instant UTC), durée (minutes) et statut. La fin est calculée : début + durée.
@@ -25,3 +25,4 @@ Numérotation stable (R1…R14) : les tests et la spec (`docs/spec.md`) s'y réf
 ## Temps et erreurs
 - **R12 — Fuseaux.** Stockage et échanges en UTC. La semaine d'agenda (lundi → dimanche) est calculée dans le fuseau de l'agence, y compris lors d'un changement d'heure.
 - **R13 — Erreurs.** Les erreurs métier sortent en `ProblemDetails` (RFC 9457) avec un code stable : `validation` (R2–R6), `conflit_salle` (R8), `conflit_equipe` (R9), `transition_interdite` (R10).
+- **R15 — Conservation.** En production, toute cérémonie est supprimée 50 minutes après sa fin prévue (`début + durée`), quel que soit son statut, y compris `annulee`. Le purgeur vérifie les échéances chaque minute. Les environnements de développement et de test n'utilisent que des données fictives. Toute sauvegarde externe doit respecter le même délai ; ce dépôt ne configure ni sauvegarde applicative ni mode WAL.
